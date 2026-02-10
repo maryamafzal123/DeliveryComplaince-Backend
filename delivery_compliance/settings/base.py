@@ -30,7 +30,17 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    # Main app (contains centralized models package)
     'app',
+    # Feature-based apps (views, admin, URLs)
+    'app.core',
+    'app.users',
+    'app.vehicles',
+    'app.units',
+    'app.dispatches',
+    'app.deliveries',
+    'app.tracking',
+    'app.imports',
 ]
 
 MIDDLEWARE = [

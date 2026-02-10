@@ -1,5 +1,7 @@
-# Models package
-# Import your models here when you create them
+# Centralized models package
+# Import all models here when they are created
 # Example:
-# from .your_model import YourModel
+# from .user import User
+# from .vehicle import Vehicle
+# from .unit import Unit
 

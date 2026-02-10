@@ -92,6 +92,11 @@ Visit `http://127.0.0.1:8000/admin/` to access the Django admin interface (if yo
 
 ## Project Structure
 
+The project uses a **hybrid architecture** (centralized models + feature-based views):
+
+- **Centralized Models**: All database models in `app/models/` package (one file per model)
+- **Feature-based Views**: Views, admin, URLs organized by business domains
+
 ```
 delivery-compliance/
 ├── .gitignore
@@ -103,18 +108,68 @@ delivery-compliance/
 │   │   ├── __init__.py
 │   │   ├── base.py              # Base settings
 │   │   └── development.py       # Development settings
-│   ├── urls.py
+│   ├── urls.py                  # Main URL configuration
 │   ├── wsgi.py
 │   └── asgi.py
 └── app/                          # Application directory
     ├── __init__.py
-    ├── admin.py
     ├── apps.py
-    ├── migrations/
-    ├── models/                  # Models package (not models.py)
+    ├── migrations/              # Centralized migrations (all models)
     │   └── __init__.py
-    ├── tests.py
-    └── views.py
+    ├── models/                   # Centralized models package
+    │   ├── __init__.py           # Imports all models
+    │   ├── user.py               # User model
+    │   ├── vehicle.py            # Vehicle model
+    │   ├── unit.py               # Unit model
+    │   ├── group_type.py         # GroupType model
+    │   ├── dispatch.py           # Dispatch model
+    │   ├── delivery.py           # Delivery model
+    │   ├── delivery_stop.py      # DeliveryStop model
+    │   ├── delivery_cronjob.py   # DeliveryCronjob model
+    │   ├── csv_import_delivery.py
+    │   ├── csv_import_dispatch.py
+    │   ├── traccar_vehicle_geofence.py
+    │   └── pivot_models.py       # Pivot table models (if needed)
+    ├── core/                     # Shared/common functionality
+    │   ├── admin.py              # Admin for core models (GroupType)
+    │   ├── views.py
+    │   ├── urls.py
+    │   └── tests.py
+    ├── users/                    # User feature
+    │   ├── admin.py              # Admin for User model
+    │   ├── views.py
+    │   ├── urls.py
+    │   └── tests.py
+    ├── vehicles/                 # Vehicle feature
+    │   ├── admin.py              # Admin for Vehicle model
+    │   ├── views.py
+    │   ├── urls.py
+    │   └── tests.py
+    ├── units/                    # Unit feature
+    │   ├── admin.py
+    │   ├── views.py
+    │   ├── urls.py
+    │   └── tests.py
+    ├── dispatches/               # Dispatch feature
+    │   ├── admin.py
+    │   ├── views.py
+    │   ├── urls.py
+    │   └── tests.py
+    ├── deliveries/               # Delivery feature
+    │   ├── admin.py
+    │   ├── views.py
+    │   ├── urls.py
+    │   └── tests.py
+    ├── tracking/                 # Tracking feature
+    │   ├── admin.py
+    │   ├── views.py
+    │   ├── urls.py
+    │   └── tests.py
+    └── imports/                  # Import feature
+        ├── admin.py
+        ├── views.py
+        ├── urls.py
+        └── tests.py
 ```
 
 ## Features
@@ -122,7 +177,10 @@ delivery-compliance/
 - Django 5.2 (stable version)
 - Environment variable configuration using python-decouple
 - Split settings (base.py and development.py)
-- Models organized in a package structure
+- **Hybrid architecture**: Centralized models + feature-based views/controllers
+- **PostgreSQL ready**: Migrations managed centrally in `app/migrations/`
+- All models in one place for easy relationship management
+- Feature-based views/admin for organized business logic
 - Industry-standard project organization
 
 ## Deactivating Virtual Environment
