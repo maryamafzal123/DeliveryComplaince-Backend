@@ -5,3 +5,8 @@
 # from .vehicle import Vehicle
 # from .unit import Unit
 from .base import BaseModel
+from .user import User
+from .vehicle import Vehicle
+from .group_type import GroupType
+from .unit import Unit
+
