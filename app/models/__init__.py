@@ -4,4 +4,4 @@
 # from .user import User
 # from .vehicle import Vehicle
 # from .unit import Unit
-
+from .base import BaseModel
