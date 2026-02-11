@@ -9,4 +9,6 @@ from .user import User
 from .vehicle import Vehicle
 from .group_type import GroupType
 from .unit import Unit
+from .delivery import Delivery, DeliveryCronjob, DeliveryStop, CsvImportDelivery
+from .dispatch import Dispatch, DispatchCron, CsvImportDispatch
 
