@@ -18,5 +18,6 @@ urlpatterns = [
     path('deliveries/', include('app.deliveries.urls')),
     path('tracking/', include('app.tracking.urls')),
     path('imports/', include('app.imports.urls')),
+    
 ]
 

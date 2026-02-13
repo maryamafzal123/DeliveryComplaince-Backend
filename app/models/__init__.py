@@ -11,4 +11,7 @@ from .group_type import GroupType
 from .unit import Unit
 from .delivery import Delivery, DeliveryCronjob, DeliveryStop, CsvImportDelivery
 from .dispatch import Dispatch, DispatchCron, CsvImportDispatch
-
+from .traccar_vehicle_geofence import TraccarVehicleGeofence
+from .stop_cron import StopCron
+from .stopage_cron import StopageCron
+from .vehicle_stopage import VehicleStopage
