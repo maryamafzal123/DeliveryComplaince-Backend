@@ -84,8 +84,12 @@ DATABASES = {
         'NAME': config('DB_NAME', default='delivery_db'),
         'USER': config('DB_USER', default='delivery_user'),
         'PASSWORD': config('DB_PASSWORD', default='yourpassword'),
-        'HOST': config('DB_HOST', default='localhost'),
-        'PORT': config('DB_PORT', default='5432'),
+        'HOST': config('DB_HOST', default='127.0.0.1'),
+        'PORT': int(config('pgbouncer_PORT', default='6432')),
+        'CONN_MAX_AGE': 0,  
+        'OPTIONS': {
+            'connect_timeout': 10,  
+        }
     }
 }
 
