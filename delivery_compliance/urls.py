@@ -1,9 +1,3 @@
-"""
-URL configuration for delivery_compliance project.
-
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/5.2/topics/http/urls/
-"""
 from django.contrib import admin
 from django.urls import path, include
 
@@ -18,6 +12,5 @@ urlpatterns = [
     path('deliveries/', include('app.deliveries.urls')),
     path('tracking/', include('app.tracking.urls')),
     path('imports/', include('app.imports.urls')),
-    
+    path('api/auth/', include('app.users.urls')),
 ]
-
