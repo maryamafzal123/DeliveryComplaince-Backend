@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.urls import path, include
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -13,4 +14,5 @@ urlpatterns = [
     path('tracking/', include('app.tracking.urls')),
     path('imports/', include('app.imports.urls')),
     path('api/auth/', include('app.users.urls')),
+    
 ]

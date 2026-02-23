@@ -5,6 +5,7 @@ from django.core.mail import send_mail
 from django.conf import settings
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
+from django.contrib.auth import authenticate
 
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -13,6 +14,8 @@ from rest_framework.views import APIView
 
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
+
+from rest_framework.throttling import AnonRateThrottle
 
 from app.services.traccar import TraccarService
 from .serializers import (
@@ -25,12 +28,11 @@ from .serializers import (
 
 User = get_user_model()
 
+class LoginThrottle(AnonRateThrottle):
+    rate = "5/minute"
 
-def is_email(value: str) -> bool:
-
-    at = value.find("@")
-    dot = value.rfind(".")
-    return at != -1 and dot != -1 and dot > at
+class ForgotPasswordThrottle(AnonRateThrottle):
+    rate = "3/minute"
 
 
 class RegisterView(APIView):
@@ -39,11 +41,7 @@ class RegisterView(APIView):
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
-        if not serializer.is_valid():
-            return Response(
-                {"error": serializer.errors},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        serializer.is_valid(raise_exception=True)
 
         user = serializer.save()
         uid = urlsafe_base64_encode(force_bytes(user.pk))
@@ -55,7 +53,7 @@ class RegisterView(APIView):
             message=f"Click to verify: {verify_link}",
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[user.email],
-            fail_silently=True,
+            fail_silently=False,
         )
         refresh = RefreshToken.for_user(user)
 
@@ -72,38 +70,35 @@ class RegisterView(APIView):
             status=status.HTTP_201_CREATED,
         )
 
-
 class LoginView(APIView):
 
     permission_classes = [AllowAny]
-
+    throttle_classes = [LoginThrottle]
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
-        if not serializer.is_valid():
-            return Response(
-                {"error": serializer.errors},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        serializer.is_valid(raise_exception=True)
 
-        username_or_email = serializer.validated_data["username"]
+        email = serializer.validated_data["email"]
         password = serializer.validated_data["password"]
 
-        user = None
-        if is_email(username_or_email):
-            user = User.objects.filter(email=username_or_email).first()
-        else:
-            user = User.objects.filter(username=username_or_email).first()
+        user = authenticate(request, username=email, password=password)
 
-        if not user or not user.check_password(password):
+        if not user:
             return Response(
                 {"error": "Invalid credentials."},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
-
+            
         if not user.is_active:
             return Response(
                 {"error": "Account is disabled."},
                 status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        if not user.email_verified_at:
+            return Response(
+                {"error": "Email not verified."},
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         if user.traccar_username and user.traccar_password:
@@ -136,11 +131,9 @@ class LoginView(APIView):
             status=status.HTTP_200_OK,
         )
 
-
 class LogoutView(APIView):
 
     permission_classes = [IsAuthenticated]
-
     def post(self, request):
         refresh_token = request.data.get("refresh")
         if not refresh_token:
@@ -174,15 +167,10 @@ class LogoutView(APIView):
 class ForgotPasswordView(APIView):
 
     permission_classes = [AllowAny]
-
+    throttle_classes = [ForgotPasswordThrottle]
     def post(self, request):
         serializer = ForgotPasswordSerializer(data=request.data)
-        if not serializer.is_valid():
-            return Response(
-                {"error": serializer.errors},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
+        serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
         user = User.objects.filter(email=email).first()
 
@@ -220,12 +208,7 @@ class ResetPasswordView(APIView):
 
     def post(self, request):
         serializer = ResetPasswordSerializer(data=request.data)
-        if not serializer.is_valid():
-            return Response(
-                {"error": serializer.errors},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
+        serializer.is_valid(raise_exception=True)
         uid = serializer.validated_data["uid"]
         token = serializer.validated_data["token"]
         password = serializer.validated_data["password"]
@@ -253,11 +236,9 @@ class ResetPasswordView(APIView):
             status=status.HTTP_200_OK,
         )
 
-
 class VerifyEmailView(APIView):
 
     permission_classes = [AllowAny]
-
     def get(self, request):
         uid = request.query_params.get("uid")
         token = request.query_params.get("token")

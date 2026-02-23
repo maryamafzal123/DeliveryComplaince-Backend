@@ -1,3 +1,4 @@
+from datetime import timedelta
 from pathlib import Path
 from decouple import config
 
@@ -32,6 +33,7 @@ INSTALLED_APPS = [
     'app.imports',
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
+    'drf_spectacular',
 ]
 
 MIDDLEWARE = [
@@ -69,29 +71,18 @@ WSGI_APPLICATION = 'delivery_compliance.wsgi.application'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
 
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.postgresql',
-#         'NAME': config('DB_NAME', default='delivery_db'),
-#         'USER': config('DB_USER', default='delivery_user'),
-#         'PASSWORD': config('DB_PASSWORD', default='yourpassword'),
-#         'HOST': config('DB_HOST', default='127.0.0.1'),
-#         'PORT': int(config('pgbouncer_PORT', default='6432')),
-#         'CONN_MAX_AGE': 0,  
-#         'OPTIONS': {
-#             'connect_timeout': 10,  
-#         }
-#     }
-# }
-
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'deliverycompliance',
-        'USER': 'postgres',
-        'PASSWORD': 'admin123',
-        'HOST': 'localhost',
-        'PORT': '5432',
+        'NAME': config('DB_NAME', default='delivery_db'),
+        'USER': config('DB_USER', default='delivery_user'),
+        'PASSWORD': config('DB_PASSWORD', default='yourpassword'),
+        'HOST': config('DB_HOST', default='127.0.0.1'),
+        'PORT': int(config('pgbouncer_PORT', default='6432')),
+        'CONN_MAX_AGE': 0,  
+        'OPTIONS': {
+            'connect_timeout': 10,  
+        }
     }
 }
 # Password validation
@@ -136,15 +127,23 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = 'app.User'
 
 REST_FRAMEWORK = {
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "20/minute",
+        "user": "100/minute",
+    },
 }
-from datetime import timedelta
 
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(days=1),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
     "AUTH_HEADER_TYPES": ("Bearer",),
