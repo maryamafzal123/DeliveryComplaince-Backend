@@ -85,3 +85,17 @@ class UserResponseSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = fields
+class TokenSerializer(serializers.Serializer):
+    access = serializers.CharField()
+    refresh = serializers.CharField()
+
+class RegisterResponseSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    message = serializers.CharField()
+    user = UserResponseSerializer()
+    tokens = TokenSerializer()
+
+class LoginResponseSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    user = UserResponseSerializer()
+    tokens = TokenSerializer()

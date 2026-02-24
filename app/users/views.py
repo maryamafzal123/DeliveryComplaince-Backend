@@ -11,6 +11,7 @@ from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.exceptions import ValidationError
 
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
@@ -24,7 +25,10 @@ from .serializers import (
     ForgotPasswordSerializer,
     ResetPasswordSerializer,
     UserResponseSerializer,
+    RegisterResponseSerializer,
+    LoginResponseSerializer
 )
+from drf_spectacular.utils import extend_schema
 
 User = get_user_model()
 
@@ -38,7 +42,15 @@ class ForgotPasswordThrottle(AnonRateThrottle):
 class RegisterView(APIView):
 
     permission_classes = [AllowAny]
-
+    @extend_schema(
+        summary="Register a new user",
+        description="Creates a new user account and sends a verification email.",
+        request=RegisterSerializer,
+        responses={
+            201: RegisterResponseSerializer,
+            400: {"error": "Validation errors"}
+        }
+    )
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -56,7 +68,12 @@ class RegisterView(APIView):
             fail_silently=False,
         )
         refresh = RefreshToken.for_user(user)
-
+        group = user.groups.first()
+        if group:
+            refresh['role'] = group.name
+        else:
+            
+            raise ValidationError("No role assigned to the user. Please assign a valid role before login.")
         return Response(
             {
                 "success": True,
@@ -74,6 +91,16 @@ class LoginView(APIView):
 
     permission_classes = [AllowAny]
     throttle_classes = [LoginThrottle]
+    @extend_schema(
+        summary="User login",
+        description="Authenticate with email and password. Returns JWT tokens on success.",
+        request=LoginSerializer,
+        responses={
+            200:  LoginResponseSerializer,
+            401: {"error": "Invalid credentials or account disabled"},
+            403: {"error": "Email not verified"}
+        }
+    )
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -118,7 +145,12 @@ class LoginView(APIView):
                 user.save(update_fields=["traccar_id"])
 
         refresh = RefreshToken.for_user(user)
-
+        group = user.groups.first()
+        if group:
+            refresh['role'] = group.name
+        else:
+            # Throw an error if no group assigned
+            raise ValidationError("No role assigned to the user. Please assign a valid role before login.")
         return Response(
             {
                 "success": True,
@@ -134,6 +166,15 @@ class LoginView(APIView):
 class LogoutView(APIView):
 
     permission_classes = [IsAuthenticated]
+    @extend_schema(
+        summary="User logout",
+        description="Logs out the user by blacklisting the refresh token and logging out from Traccar if linked.",
+        request=None,
+        responses={
+            200: {"success": True, "message": "Logged out successfully."},
+            400: {"error": "Invalid or missing refresh token"}
+        }
+    )
     def post(self, request):
         refresh_token = request.data.get("refresh")
         if not refresh_token:
@@ -168,6 +209,15 @@ class ForgotPasswordView(APIView):
 
     permission_classes = [AllowAny]
     throttle_classes = [ForgotPasswordThrottle]
+    @extend_schema(
+        summary="Forgot password",
+        description="Request a password reset link via email.",
+        request=ForgotPasswordSerializer,
+        responses={
+            200: {"success": True, "message": "Reset link sent if email exists."},
+            400: {"error": "Invalid request"}
+        }
+    )
     def post(self, request):
         serializer = ForgotPasswordSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -205,7 +255,16 @@ class ForgotPasswordView(APIView):
 class ResetPasswordView(APIView):
 
     permission_classes = [AllowAny]
-
+    
+    @extend_schema(
+        summary="Reset password",
+        description="Reset a user's password using a valid reset link.",
+        request=ResetPasswordSerializer,
+        responses={
+            200: {"success": True, "message": "Password reset successful."},
+            400: {"error": "Invalid or expired reset link"}
+        }
+    )
     def post(self, request):
         serializer = ResetPasswordSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -239,6 +298,16 @@ class ResetPasswordView(APIView):
 class VerifyEmailView(APIView):
 
     permission_classes = [AllowAny]
+    @extend_schema(
+        summary="Verify email",
+        description="Verifies a user's email using the verification link sent after registration.",
+        request=None,
+        responses={
+            200: {"success": True, "message": "Email verified successfully or already verified."},
+            400: {"error": "Invalid verification link"},
+            403: {"error": "Verification link expired or invalid"}
+        }
+    )
     def get(self, request):
         uid = request.query_params.get("uid")
         token = request.query_params.get("token")
