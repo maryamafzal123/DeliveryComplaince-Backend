@@ -12,8 +12,10 @@ class RegisterSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["name", "email", "password", "password_confirmation"]
+        
     def validate_email(self, value):
         return value.strip().lower()
+    
     def validate(self, attrs):
         password = attrs.get("password")
         confirm = attrs.pop("password_confirmation")
@@ -27,12 +29,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
-        email = validated_data["email"]
-
-        return User.objects.create_user(
-            username=email,   
-            **validated_data
-        )
+        return User.objects.create_user(**validated_data)
 
 class LoginSerializer(serializers.Serializer):
 
@@ -41,7 +38,7 @@ class LoginSerializer(serializers.Serializer):
         write_only=True, style={"input_type": "password"}
     )
     def validate_email(self, value):
-            return value.strip().lower()
+        return value.strip().lower()
 
 class ForgotPasswordSerializer(serializers.Serializer):
 

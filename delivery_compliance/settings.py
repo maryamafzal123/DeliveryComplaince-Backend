@@ -78,10 +78,10 @@ DATABASES = {
         'USER': config('DB_USER', default='delivery_user'),
         'PASSWORD': config('DB_PASSWORD', default='yourpassword'),
         'HOST': config('DB_HOST', default='127.0.0.1'),
-        'PORT': int(config('pgbouncer_PORT', default='6432')),
-        'CONN_MAX_AGE': 0,  
+        'PORT': config('DB_PORT', default=6432, cast=int), 
+        'CONN_MAX_AGE': 0,
         'OPTIONS': {
-            'connect_timeout': 10,  
+            'connect_timeout': 10,
         }
     }
 }
@@ -158,3 +158,5 @@ EMAIL_USE_TLS = True
 EMAIL_HOST_USER = config('EMAIL_HOST_USER')
 EMAIL_HOST_PASSWORD = config('EMAIL_APP_PASSWORD')
 DEFAULT_FROM_EMAIL = config('EMAIL_HOST_USER')
+
+FIELD_ENCRYPTION_KEY = config("FIELD_ENCRYPTION_KEY")

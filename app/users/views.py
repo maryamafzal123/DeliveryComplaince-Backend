@@ -6,6 +6,7 @@ from django.conf import settings
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
 from django.contrib.auth import authenticate
+from django.db import transaction
 
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -14,7 +15,7 @@ from rest_framework.views import APIView
 
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
-
+from rest_framework_simplejwt.token_blacklist.models import OutstandingToken,BlacklistedToken
 from rest_framework.throttling import AnonRateThrottle
 
 from app.services.traccar import TraccarService
@@ -34,38 +35,48 @@ class LoginThrottle(AnonRateThrottle):
 class ForgotPasswordThrottle(AnonRateThrottle):
     rate = "3/minute"
 
-
+class RegisterThrottle(AnonRateThrottle):
+    rate = "3/minute"
+    
 class RegisterView(APIView):
 
     permission_classes = [AllowAny]
+    throttle_classes = [RegisterThrottle]
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        user = serializer.save()
-        uid = urlsafe_base64_encode(force_bytes(user.pk))
-        token = default_token_generator.make_token(user)
-        verify_link = f"{settings.FRONTEND_URL}/verify-email?uid={uid}&token={token}"
+        try:
+            with transaction.atomic():  
+                user = serializer.save()  
+                uid = urlsafe_base64_encode(force_bytes(user.pk))
+                token = default_token_generator.make_token(user)
+                verify_link = f"{settings.FRONTEND_URL}/verify-email?uid={uid}&token={token}"
 
-        send_mail(
-            subject="Verify your email",
-            message=f"Click to verify: {verify_link}",
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[user.email],
-            fail_silently=False,
-        )
-        refresh = RefreshToken.for_user(user)
+                send_mail(
+                    subject="Verify your email",
+                    message=f"Click to verify: {verify_link}",
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[user.email],
+                    fail_silently=False,
+                )
 
-        return Response(
+        except Exception as e:
+            print(f"Registration error: {e}")  
+            return Response(  
+                {
+                    "success": False,
+                    "message": "Registration failed. Please try again.",
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        return Response(  
             {
                 "success": True,
-                "message": "Registration successful.",
+                "message": "Registration successful. Please verify your email before logging in.",
                 "user": UserResponseSerializer(user).data,
-                "tokens": {
-                    "access": str(refresh.access_token),
-                    "refresh": str(refresh),
-                },
             },
             status=status.HTTP_201_CREATED,
         )
@@ -88,12 +99,9 @@ class LoginView(APIView):
                 {"error": "Invalid credentials."},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
-            
-        if not user.is_active:
-            return Response(
-                {"error": "Account is disabled."},
-                status=status.HTTP_401_UNAUTHORIZED,
-            )
+        
+        if user.deleted_at is not None:
+            return Response({"error":"Account has been deactivated."},status=403)
 
         if not user.email_verified_at:
             return Response(
@@ -150,15 +158,7 @@ class LogoutView(APIView):
                 {"error": "Invalid or expired token."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
-        if request.user.traccar_username and request.user.traccar_password:
-            traccar_login = TraccarService.login(
-                request.user.traccar_username,
-                request.user.traccar_password,
-            )
-            if traccar_login.get("success") and traccar_login.get("cookie"):
-                TraccarService.logout(traccar_login["cookie"])
-
+            
         return Response(
             {"success": True, "message": "Logged out successfully."},
             status=status.HTTP_200_OK,
@@ -185,7 +185,7 @@ class ForgotPasswordView(APIView):
             send_mail(
                 subject="Password Reset Request",
                 message=(
-                    f"Hi {user.name or user.username},\n\n"
+                    f"Hi {user.name or user.email},\n\n"
                     f"Click the link below to reset your password:\n\n"
                     f"{reset_link}\n\n"
                     f"This link expires in 1 hour.\n\n"
@@ -227,10 +227,14 @@ class ResetPasswordView(APIView):
                 {"error": "Reset link is invalid or has expired."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
+            
         user.set_password(password)
         user.save(update_fields=["password"])
 
+        tokens = OutstandingToken.objects.filter(user=user)
+        for t in tokens:
+            BlacklistedToken.objects.get_or_create(token=t)
+            
         return Response(
             {"success": True, "message": "Password reset successful. You can now log in."},
             status=status.HTTP_200_OK,
@@ -239,9 +243,11 @@ class ResetPasswordView(APIView):
 class VerifyEmailView(APIView):
 
     permission_classes = [AllowAny]
-    def get(self, request):
-        uid = request.query_params.get("uid")
-        token = request.query_params.get("token")
+    
+    def post(self, request):
+        
+        uid = request.data.get("uid")
+        token = request.data.get("token")
 
         if not uid or not token:
             return Response(

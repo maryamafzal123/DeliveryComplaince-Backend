@@ -27,4 +27,4 @@ class BaseModel(models.Model):
 
     def soft_delete(self):
         self.deleted_at = timezone.now()   
-        self.save()
+        self.save(update_fields=["deleted_at"])

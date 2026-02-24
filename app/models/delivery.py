@@ -31,7 +31,7 @@ class Delivery(BaseModel):
 
     delivered_at = models.DateTimeField(null=True, blank=True)
     status = models.CharField(choices=DELIVERY_STATUS_CHOICES,max_length=50)
-    delivered_traccer_geofence_id = models.IntegerField(null=True, blank=True,validators=[MinValueValidator(0)])
+    delivered_traccar_geofence_id = models.IntegerField(null=True, blank=True,validators=[MinValueValidator(0)])
     
     class Meta:
         indexes = [
