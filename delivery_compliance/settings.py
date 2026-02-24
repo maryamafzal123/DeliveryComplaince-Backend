@@ -141,6 +141,30 @@ REST_FRAMEWORK = {
     },
 }
 
+
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'My Company API',
+    'DESCRIPTION': 'Advanced, optimized API documentation',
+    'VERSION': 'v1',
+    'SECURITY': [{'BearerAuth': []}],  
+    'SERVE_INCLUDE_SCHEMA': False,  
+    'COMPONENT_SPLIT_REQUEST': True,  
+    'SWAGGER_UI_SETTINGS': {
+        'deepLinking': True,       
+        'displayRequestDuration': True,
+    },
+    "COMPONENTS": {
+        "securitySchemes": {
+            "BearerAuth": {
+                "type": "http",
+                "scheme": "bearer",
+                "bearerFormat": "JWT",
+            }
+        }
+    },
+}
+
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
