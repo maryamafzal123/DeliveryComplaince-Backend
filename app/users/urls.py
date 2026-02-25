@@ -7,6 +7,7 @@ from .views import (
     ForgotPasswordView,
     ResetPasswordView,
     VerifyEmailView,
+    ResendVerificationEmailView,
 )
 
 urlpatterns = [
@@ -16,5 +17,5 @@ urlpatterns = [
     path("forgot-password/", ForgotPasswordView.as_view(), name="auth-forgot-password"),
     path("reset-password/", ResetPasswordView.as_view(), name="auth-reset-password"),
     path("verify-email/", VerifyEmailView.as_view(), name="auth-verify-email"),
+    path('resend-verification/', ResendVerificationEmailView.as_view(), name='auth-resend-verification'),
 ]
-

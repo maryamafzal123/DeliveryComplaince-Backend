@@ -349,8 +349,8 @@ class VerifyEmailView(APIView):
         serializer = VerifyEmailSerializer(data=request.data)  
         serializer.is_valid(raise_exception=True) 
         
-        uid = request.data.get("uid")
-        token = request.data.get("token")
+        uid = serializer.validated_data["uid"]             
+        token = serializer.validated_data["token"] 
 
 
         if not uid or not token:
@@ -387,3 +387,37 @@ class VerifyEmailView(APIView):
             {"success": True, "message": "Email verified successfully."},
             status=status.HTTP_200_OK,
         )
+        
+class ResendVerificationEmailView(APIView):
+
+    permission_classes = [AllowAny]
+    throttle_classes = [RegisterThrottle]
+
+    def post(self, request):
+        email = request.data.get("email")
+        user = User.objects.filter(email=email).first()
+
+        if user and not user.email_verified_at:
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            verify_link = f"{settings.FRONTEND_URL}/verify-email?uid={uid}&token={token}"
+
+            def send_email():
+                try:
+                    send_mail(
+                        subject="Verify your email",
+                        message=f"Click to verify: {verify_link}",
+                        from_email=settings.DEFAULT_FROM_EMAIL,
+                        recipient_list=[user.email],
+                        fail_silently=False,
+                    )
+                except Exception:
+                    logger.exception("Resend verification email failed for user %s", user.pk)
+
+            transaction.on_commit(send_email)
+
+        return Response(
+            {"success": True, "message": "If this email exists and is unverified, a new verification email has been sent."},
+            status=status.HTTP_200_OK,
+        )
+        
