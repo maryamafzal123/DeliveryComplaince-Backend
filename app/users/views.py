@@ -68,12 +68,6 @@ class RegisterView(APIView):
             fail_silently=False,
         )
         refresh = RefreshToken.for_user(user)
-        group = user.groups.first()
-        if group:
-            refresh['role'] = group.name
-        else:
-            
-            raise ValidationError("No role assigned to the user. Please assign a valid role before login.")
         return Response(
             {
                 "success": True,
@@ -149,7 +143,7 @@ class LoginView(APIView):
         if group:
             refresh['role'] = group.name
         else:
-            # Throw an error if no group assigned
+            
             raise ValidationError("No role assigned to the user. Please assign a valid role before login.")
         return Response(
             {
@@ -168,13 +162,13 @@ class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
     @extend_schema(
         summary="User logout",
-        description="Logs out the user by blacklisting the refresh token and logging out from Traccar if linked.",
-        request=None,
+        description="Logs out the user by blacklisting the refresh token",
+        request={'type': 'object', 'properties': {'refresh': {'type': 'string'}}},
         responses={
             200: {"success": True, "message": "Logged out successfully."},
             400: {"error": "Invalid or missing refresh token"}
         }
-    )
+)
     def post(self, request):
         refresh_token = request.data.get("refresh")
         if not refresh_token:
@@ -304,10 +298,14 @@ class VerifyEmailView(APIView):
         request=None,
         responses={
             200: {"success": True, "message": "Email verified successfully or already verified."},
-            400: {"error": "Invalid verification link"},
-            403: {"error": "Verification link expired or invalid"}
+            400: {
+                "error": [
+                    "Invalid verification link",
+                    "Verification link expired or invalid"
+                ]
+            }
         }
-    )
+)
     def get(self, request):
         uid = request.query_params.get("uid")
         token = request.query_params.get("token")
