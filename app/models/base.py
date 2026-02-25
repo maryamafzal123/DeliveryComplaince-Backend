@@ -5,7 +5,7 @@ from django.utils import timezone
 
 class ActiveManager(models.Manager):
     def get_queryset(self):
-        return super().get_queryset().filter(deleted_at__isnull=True)   # FIX
+        return super().get_queryset().filter(deleted_at__isnull=True)   
 
 
 class BaseModel(models.Model):
@@ -27,4 +27,4 @@ class BaseModel(models.Model):
 
     def soft_delete(self):
         self.deleted_at = timezone.now()   
-        self.save()
+        self.save(update_fields=["deleted_at"])

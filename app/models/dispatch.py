@@ -59,7 +59,7 @@ class Dispatch(BaseModel):
     
     status = models.CharField(max_length=50, choices= DISPATCH_STATUS_CHOICES)
     delivered_at = models.DateTimeField(null=True, blank=True)
-    dispatched_traccer_geofence_id = models.IntegerField(null=True, blank=True,validators=[MinValueValidator(0)])
+    dispatched_traccar_geofence_id = models.IntegerField(null=True, blank=True,validators=[MinValueValidator(0)])
     
     class Meta:
         indexes = [

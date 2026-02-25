@@ -1,5 +1,6 @@
 from django.db import models
 from .base import BaseModel
+from django.core.validators import MinValueValidator, MaxValueValidator
 
 
 class StopCron(BaseModel):
@@ -8,8 +9,19 @@ class StopCron(BaseModel):
     deviceTime = models.DateTimeField(db_index=True)
 
 
-    latitude = models.FloatField()
-    longitude = models.FloatField()
+    latitude = models.FloatField(
+        validators=[
+            MinValueValidator(-90),  
+            MaxValueValidator(90)   
+        ]
+    )
+    longitude = models.FloatField(
+        validators=[
+            MinValueValidator(-180),  
+            MaxValueValidator(180)    
+        ]
+    )
+
 
     diff = models.DurationField()
 

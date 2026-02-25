@@ -1,3 +1,4 @@
+import logging
 from django.utils import timezone
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
@@ -6,6 +7,7 @@ from django.conf import settings
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
 from django.contrib.auth import authenticate
+from django.db import transaction
 
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -15,20 +17,21 @@ from rest_framework.exceptions import ValidationError
 
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
-
+from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
 from rest_framework.throttling import AnonRateThrottle
 
+from drf_spectacular.utils import extend_schema
 from app.services.traccar import TraccarService
 from .serializers import (
     LoginSerializer,
     RegisterSerializer,
     ForgotPasswordSerializer,
     ResetPasswordSerializer,
+    VerifyEmailSerializer,
     UserResponseSerializer,
     RegisterResponseSerializer,
-    LoginResponseSerializer
+    LoginResponseSerializer,
 )
-from drf_spectacular.utils import extend_schema
 
 User = get_user_model()
 
@@ -38,10 +41,17 @@ class LoginThrottle(AnonRateThrottle):
 class ForgotPasswordThrottle(AnonRateThrottle):
     rate = "3/minute"
 
+class RegisterThrottle(AnonRateThrottle):
+    rate = "3/minute"
+
+
+logger = logging.getLogger(__name__)
 
 class RegisterView(APIView):
 
     permission_classes = [AllowAny]
+    throttle_classes = [RegisterThrottle]
+
     @extend_schema(
         summary="Register a new user",
         description="Creates a new user account and sends a verification email.",
@@ -55,42 +65,57 @@ class RegisterView(APIView):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        user = serializer.save()
-        uid = urlsafe_base64_encode(force_bytes(user.pk))
-        token = default_token_generator.make_token(user)
-        verify_link = f"{settings.FRONTEND_URL}/verify-email?uid={uid}&token={token}"
+        try:
+            with transaction.atomic():
+                user = serializer.save()
 
-        send_mail(
-            subject="Verify your email",
-            message=f"Click to verify: {verify_link}",
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[user.email],
-            fail_silently=False,
-        )
-        refresh = RefreshToken.for_user(user)
+                def send_verification_email():
+                    uid = urlsafe_base64_encode(force_bytes(user.pk))
+                    token = default_token_generator.make_token(user)
+                    verify_link = f"{settings.FRONTEND_URL}/verify-email?uid={uid}&token={token}"
+                    try:
+                        send_mail(
+                            subject="Verify your email",
+                            message=f"Click to verify: {verify_link}",
+                            from_email=settings.DEFAULT_FROM_EMAIL,
+                            recipient_list=[user.email],
+                            fail_silently=False,
+                        )
+                    except Exception:
+                        logger.exception("Verification email failed for user %s", user.pk)
+
+                transaction.on_commit(send_verification_email)
+
+        except Exception:
+            logger.exception("User creation failed during registration")
+            return Response(
+                {
+                    "success": False,
+                    "message": "Registration failed. Please try again.",
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
         return Response(
             {
                 "success": True,
-                "message": "Registration successful.",
+                "message": "Registration successful. Please verify your email before logging in.",
                 "user": UserResponseSerializer(user).data,
-                "tokens": {
-                    "access": str(refresh.access_token),
-                    "refresh": str(refresh),
-                },
             },
             status=status.HTTP_201_CREATED,
         )
-
+        
 class LoginView(APIView):
 
     permission_classes = [AllowAny]
     throttle_classes = [LoginThrottle]
+
     @extend_schema(
         summary="User login",
         description="Authenticate with email and password. Returns JWT tokens on success.",
         request=LoginSerializer,
         responses={
-            200:  LoginResponseSerializer,
+            200: LoginResponseSerializer,
             401: {"error": "Invalid credentials or account disabled"},
             403: {"error": "Email not verified"}
         }
@@ -109,11 +134,11 @@ class LoginView(APIView):
                 {"error": "Invalid credentials."},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
-            
-        if not user.is_active:
+
+        if user.deleted_at is not None:
             return Response(
-                {"error": "Account is disabled."},
-                status=status.HTTP_401_UNAUTHORIZED,
+                {"error": "Account has been deactivated."},
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         if not user.email_verified_at:
@@ -131,7 +156,7 @@ class LoginView(APIView):
             if not traccar_response["success"]:
                 return Response(
                     {"error": traccar_response.get("message", "GPS server not responding.")},
-                    status=status.HTTP_401_UNAUTHORIZED,
+                    status=status.HTTP_502_BAD_GATEWAY, 
                 )
 
             if not user.traccar_id and traccar_response.get("traccar_id"):
@@ -145,6 +170,7 @@ class LoginView(APIView):
         else:
             
             raise ValidationError("No role assigned to the user. Please assign a valid role before login.")
+
         return Response(
             {
                 "success": True,
@@ -157,9 +183,11 @@ class LoginView(APIView):
             status=status.HTTP_200_OK,
         )
 
+
 class LogoutView(APIView):
 
     permission_classes = [IsAuthenticated]
+
     @extend_schema(
         summary="User logout",
         description="Logs out the user by blacklisting the refresh token",
@@ -186,23 +214,17 @@ class LogoutView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if request.user.traccar_username and request.user.traccar_password:
-            traccar_login = TraccarService.login(
-                request.user.traccar_username,
-                request.user.traccar_password,
-            )
-            if traccar_login.get("success") and traccar_login.get("cookie"):
-                TraccarService.logout(traccar_login["cookie"])
-
         return Response(
             {"success": True, "message": "Logged out successfully."},
             status=status.HTTP_200_OK,
         )
 
+
 class ForgotPasswordView(APIView):
 
     permission_classes = [AllowAny]
     throttle_classes = [ForgotPasswordThrottle]
+
     @extend_schema(
         summary="Forgot password",
         description="Request a password reset link via email.",
@@ -226,19 +248,25 @@ class ForgotPasswordView(APIView):
                 f"{settings.FRONTEND_URL}/reset-password?uid={uid}&token={token}"
             )
 
-            send_mail(
-                subject="Password Reset Request",
-                message=(
-                    f"Hi {user.name or user.username},\n\n"
-                    f"Click the link below to reset your password:\n\n"
-                    f"{reset_link}\n\n"
-                    f"This link expires in 1 hour.\n\n"
-                    f"If you did not request this, ignore this email."
-                ),
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[email],
-                fail_silently=True,
-            )
+            def send_reset_email():
+                try:
+                    send_mail(
+                        subject="Password Reset Request",
+                        message=(
+                            f"Hi {user.name or user.email},\n\n"
+                            f"Click the link below to reset your password:\n\n"
+                            f"{reset_link}\n\n"
+                            f"This link expires in 1 hour.\n\n"
+                            f"If you did not request this, ignore this email."
+                        ),
+                        from_email=settings.DEFAULT_FROM_EMAIL,
+                        recipient_list=[email],
+                        fail_silently=True,
+                    )
+                except Exception:
+                    logger.exception("Password reset email failed for user %s", user.pk)
+
+            transaction.on_commit(send_reset_email)
 
         return Response(
             {"success": True, "message": "If this email exists, a reset link has been sent."},
@@ -249,7 +277,7 @@ class ForgotPasswordView(APIView):
 class ResetPasswordView(APIView):
 
     permission_classes = [AllowAny]
-    
+
     @extend_schema(
         summary="Reset password",
         description="Reset a user's password using a valid reset link.",
@@ -284,6 +312,12 @@ class ResetPasswordView(APIView):
         user.set_password(password)
         user.save(update_fields=["password"])
 
+        tokens = OutstandingToken.objects.filter(user=user)
+        BlacklistedToken.objects.bulk_create(
+            [BlacklistedToken(token=t) for t in tokens],
+            ignore_conflicts=True,
+        )  
+
         return Response(
             {"success": True, "message": "Password reset successful. You can now log in."},
             status=status.HTTP_200_OK,
@@ -292,12 +326,14 @@ class ResetPasswordView(APIView):
 class VerifyEmailView(APIView):
 
     permission_classes = [AllowAny]
+
     @extend_schema(
         summary="Verify email",
         description="Verifies a user's email using the verification link sent after registration.",
         request=None,
         responses={
             200: {"success": True, "message": "Email verified successfully or already verified."},
+
             400: {
                 "error": [
                     "Invalid verification link",
@@ -306,9 +342,15 @@ class VerifyEmailView(APIView):
             }
         }
 )
-    def get(self, request):
-        uid = request.query_params.get("uid")
-        token = request.query_params.get("token")
+    
+    def post(self, request):
+        
+        serializer = VerifyEmailSerializer(data=request.data)  
+        serializer.is_valid(raise_exception=True) 
+        
+        uid = request.data.get("uid")
+        token = request.data.get("token")
+
 
         if not uid or not token:
             return Response(
