@@ -47,7 +47,7 @@ class User(AbstractUser, BaseModel):
     units = models.ManyToManyField('Unit', related_name='users', blank=True)
 
     objects = UserManager()
-    all_objects = BaseUserManager()
+    all_objects = models.Manager()
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []

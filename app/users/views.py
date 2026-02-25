@@ -27,6 +27,7 @@ from .serializers import (
     RegisterSerializer,
     ForgotPasswordSerializer,
     ResetPasswordSerializer,
+    VerifyEmailSerializer,
     UserResponseSerializer,
     RegisterResponseSerializer,
     LoginResponseSerializer,
@@ -155,7 +156,7 @@ class LoginView(APIView):
             if not traccar_response["success"]:
                 return Response(
                     {"error": traccar_response.get("message", "GPS server not responding.")},
-                    status=status.HTTP_401_UNAUTHORIZED,
+                    status=status.HTTP_502_BAD_GATEWAY, 
                 )
 
             if not user.traccar_id and traccar_response.get("traccar_id"):
@@ -246,19 +247,25 @@ class ForgotPasswordView(APIView):
                 f"{settings.FRONTEND_URL}/reset-password?uid={uid}&token={token}"
             )
 
-            send_mail(
-                subject="Password Reset Request",
-                message=(
-                    f"Hi {user.name or user.email},\n\n"
-                    f"Click the link below to reset your password:\n\n"
-                    f"{reset_link}\n\n"
-                    f"This link expires in 1 hour.\n\n"
-                    f"If you did not request this, ignore this email."
-                ),
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[email],
-                fail_silently=True,
-            )
+            def send_reset_email():
+                try:
+                    send_mail(
+                        subject="Password Reset Request",
+                        message=(
+                            f"Hi {user.name or user.email},\n\n"
+                            f"Click the link below to reset your password:\n\n"
+                            f"{reset_link}\n\n"
+                            f"This link expires in 1 hour.\n\n"
+                            f"If you did not request this, ignore this email."
+                        ),
+                        from_email=settings.DEFAULT_FROM_EMAIL,
+                        recipient_list=[email],
+                        fail_silently=True,
+                    )
+                except Exception:
+                    logger.exception("Password reset email failed for user %s", user.pk)
+
+            transaction.on_commit(send_reset_email)
 
         return Response(
             {"success": True, "message": "If this email exists, a reset link has been sent."},
@@ -329,6 +336,10 @@ class VerifyEmailView(APIView):
         }
     )
     def post(self, request):
+        
+        serializer = VerifyEmailSerializer(data=request.data)  
+        serializer.is_valid(raise_exception=True) 
+        
         uid = request.data.get("uid")
         token = request.data.get("token")
 
