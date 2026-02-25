@@ -55,7 +55,7 @@ class ResetPasswordSerializer(serializers.Serializer):
 
     uid = serializers.CharField()
     token = serializers.CharField()
-    password = serializers.CharField(write_only=True)
+    password = serializers.CharField(write_only=True, min_length=8)
     password_confirmation = serializers.CharField(write_only=True)
 
     def validate(self, attrs):

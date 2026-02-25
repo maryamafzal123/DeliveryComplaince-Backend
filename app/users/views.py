@@ -1,3 +1,4 @@
+import logging
 from django.utils import timezone
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
@@ -19,6 +20,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
 from rest_framework.throttling import AnonRateThrottle
 
+from drf_spectacular.utils import extend_schema
 from app.services.traccar import TraccarService
 from .serializers import (
     LoginSerializer,
@@ -29,7 +31,6 @@ from .serializers import (
     RegisterResponseSerializer,
     LoginResponseSerializer,
 )
-from drf_spectacular.utils import extend_schema
 
 User = get_user_model()
 
@@ -41,6 +42,9 @@ class ForgotPasswordThrottle(AnonRateThrottle):
 
 class RegisterThrottle(AnonRateThrottle):
     rate = "3/minute"
+
+
+logger = logging.getLogger(__name__)
 
 class RegisterView(APIView):
 
@@ -63,20 +67,26 @@ class RegisterView(APIView):
         try:
             with transaction.atomic():
                 user = serializer.save()
-                uid = urlsafe_base64_encode(force_bytes(user.pk))
-                token = default_token_generator.make_token(user)
-                verify_link = f"{settings.FRONTEND_URL}/verify-email?uid={uid}&token={token}"
 
-                send_mail(
-                    subject="Verify your email",
-                    message=f"Click to verify: {verify_link}",
-                    from_email=settings.DEFAULT_FROM_EMAIL,
-                    recipient_list=[user.email],
-                    fail_silently=False,
-                )
+                def send_verification_email():
+                    uid = urlsafe_base64_encode(force_bytes(user.pk))
+                    token = default_token_generator.make_token(user)
+                    verify_link = f"{settings.FRONTEND_URL}/verify-email?uid={uid}&token={token}"
+                    try:
+                        send_mail(
+                            subject="Verify your email",
+                            message=f"Click to verify: {verify_link}",
+                            from_email=settings.DEFAULT_FROM_EMAIL,
+                            recipient_list=[user.email],
+                            fail_silently=False,
+                        )
+                    except Exception:
+                        logger.exception("Verification email failed for user %s", user.pk)
 
-        except Exception as e:
-            print(f"Registration error: {e}")
+                transaction.on_commit(send_verification_email)
+
+        except Exception:
+            logger.exception("User creation failed during registration")
             return Response(
                 {
                     "success": False,
@@ -93,8 +103,7 @@ class RegisterView(APIView):
             },
             status=status.HTTP_201_CREATED,
         )
-
-
+        
 class LoginView(APIView):
 
     permission_classes = [AllowAny]
@@ -296,14 +305,15 @@ class ResetPasswordView(APIView):
         user.save(update_fields=["password"])
 
         tokens = OutstandingToken.objects.filter(user=user)
-        for t in tokens:
-            BlacklistedToken.objects.get_or_create(token=t)
+        BlacklistedToken.objects.bulk_create(
+            [BlacklistedToken(token=t) for t in tokens],
+            ignore_conflicts=True,
+        )  
 
         return Response(
             {"success": True, "message": "Password reset successful. You can now log in."},
             status=status.HTTP_200_OK,
         )
-
 
 class VerifyEmailView(APIView):
 
