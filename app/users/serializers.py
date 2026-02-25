@@ -93,3 +93,8 @@ class LoginResponseSerializer(serializers.Serializer):
     success = serializers.BooleanField()
     user = UserResponseSerializer()
     tokens = TokenSerializer()
+    
+
+
+class LogoutSerializer(serializers.Serializer):
+    refresh = serializers.CharField()

@@ -31,6 +31,7 @@ from .serializers import (
     UserResponseSerializer,
     RegisterResponseSerializer,
     LoginResponseSerializer,
+    LogoutSerializer
 )
 
 User = get_user_model()
@@ -191,7 +192,7 @@ class LogoutView(APIView):
     @extend_schema(
         summary="User logout",
         description="Logs out the user by blacklisting the refresh token",
-        request={'type': 'object', 'properties': {'refresh': {'type': 'string'}}},
+        request=LogoutSerializer,
         responses={
             200: {"success": True, "message": "Logged out successfully."},
             400: {"error": "Invalid or missing refresh token"}
@@ -330,7 +331,7 @@ class VerifyEmailView(APIView):
     @extend_schema(
         summary="Verify email",
         description="Verifies a user's email using the verification link sent after registration.",
-        request=None,
+        request=VerifyEmailSerializer,
         responses={
             200: {"success": True, "message": "Email verified successfully or already verified."},
 
