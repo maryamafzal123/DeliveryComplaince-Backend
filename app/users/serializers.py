@@ -24,54 +24,32 @@ class PasswordConfirmationMixin:
         return attrs
 
 
-class RegisterSerializer(NormalizeEmailMixin, PasswordConfirmationMixin, serializers.ModelSerializer):
-
-    password = serializers.CharField(write_only=True, min_length=8)
-    password_confirmation = serializers.CharField(write_only=True)
-
-    class Meta:
-        model = User
-        fields = ["name", "email", "password", "password_confirmation"]
-
-    def create(self, validated_data):
-        return User.objects.create_user(**validated_data)
-
-
 class LoginSerializer(NormalizeEmailMixin, serializers.Serializer):
-
     email = serializers.EmailField()
     password = serializers.CharField(
-        write_only=True, style={"input_type": "password"}
+        write_only=True,
+        style={"input_type": "password"}
     )
 
 
 class ForgotPasswordSerializer(NormalizeEmailMixin, serializers.Serializer):
-
     email = serializers.EmailField()
 
 
 class ResetPasswordSerializer(PasswordConfirmationMixin, serializers.Serializer):
-
     uid = serializers.CharField()
     token = serializers.CharField()
     password = serializers.CharField(write_only=True, min_length=8)
     password_confirmation = serializers.CharField(write_only=True)
 
 
-class VerifyEmailSerializer(serializers.Serializer):
-    uid = serializers.CharField()
-    token = serializers.CharField()
-
-
 class UserResponseSerializer(serializers.ModelSerializer):
-
     class Meta:
         model = User
         fields = [
             "id",
             "name",
             "email",
-            "email_verified_at",
             "traccar_id",
             "created_at",
         ]
@@ -83,17 +61,10 @@ class TokenSerializer(serializers.Serializer):
     refresh = serializers.CharField()
 
 
-class RegisterResponseSerializer(serializers.Serializer):
-    success = serializers.BooleanField()
-    message = serializers.CharField()
-    user = UserResponseSerializer()
-
-
 class LoginResponseSerializer(serializers.Serializer):
     success = serializers.BooleanField()
     user = UserResponseSerializer()
     tokens = TokenSerializer()
-    
 
 
 class LogoutSerializer(serializers.Serializer):

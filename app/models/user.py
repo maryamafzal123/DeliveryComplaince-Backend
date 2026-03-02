@@ -2,7 +2,57 @@ from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 from django.db.models import QuerySet
 from .base import BaseModel
-from django_cryptography.fields import encrypt
+from django.utils import timezone 
+from cryptography.fernet import Fernet
+from django.conf import settings
+import base64
+import hashlib
+
+def get_fernet():
+    key = hashlib.sha256(
+        settings.SECRET_KEY.encode()
+    ).digest()
+    return Fernet(base64.urlsafe_b64encode(key))
+
+class EncryptedCharField(models.Field):  # ← use base Field not TextField
+    
+    def __init__(self, *args, **kwargs):
+        kwargs['max_length'] = 500
+        super().__init__(*args, **kwargs)
+
+    def db_type(self, connection):
+        return 'text'  # store as text in PostgreSQL
+
+    def deconstruct(self):
+        name, path, args, kwargs = super().deconstruct()
+        kwargs.pop('max_length', None)
+        return name, path, args, kwargs
+
+    def get_prep_value(self, value):
+        if value is None or value == '':
+            return value
+        try:
+            # check if already encrypted
+            get_fernet().decrypt(value.encode())
+            return value
+        except Exception:
+            return get_fernet().encrypt(value.encode()).decode()
+
+    def from_db_value(self, value, expression, connection):
+        if value is None or value == '':
+            return value
+        try:
+            return get_fernet().decrypt(value.encode()).decode()
+        except Exception:
+            return value
+
+    def to_python(self, value):
+        if value is None or value == '':
+            return value
+        try:
+            return get_fernet().decrypt(value.encode()).decode()
+        except Exception:
+            return value
 
 class UserManager(BaseUserManager):
 
@@ -36,11 +86,11 @@ class User(AbstractUser, BaseModel):
 
     name = models.CharField(max_length=255, blank=True)
     email = models.EmailField(unique=True)
-    email_verified_at = models.DateTimeField(null=True, blank=True)
-
+    email_verified_at = models.DateTimeField(default=timezone.now)
+    
     traccar_id = models.CharField(max_length=255, null=True, blank=True, db_index=True)
     traccar_username = models.CharField(max_length=255, null=True, blank=True)
-    traccar_password = encrypt(models.CharField(max_length=255, null=True, blank=True))
+    traccar_password = EncryptedCharField(null=True, blank=True)    
     
     vehicles = models.ManyToManyField('Vehicle', related_name='users', blank=True)
     group_types = models.ManyToManyField('GroupType', related_name='users', blank=True)
@@ -53,6 +103,7 @@ class User(AbstractUser, BaseModel):
     REQUIRED_FIELDS = []
 
     class Meta:
+        base_manager_name = 'all_objects' 
         indexes = [
             models.Index(fields=['email']),
             models.Index(fields=['deleted_at']),

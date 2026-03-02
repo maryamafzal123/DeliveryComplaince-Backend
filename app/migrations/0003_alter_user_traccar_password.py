@@ -1,6 +1,7 @@
-import django_cryptography.fields
+# app/migrations/0003_alter_user_traccar_password.py
+
 from django.db import migrations
-import django.db.models.fields
+import app.models.user
 
 
 class Migration(migrations.Migration):
@@ -13,8 +14,6 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='user',
             name='traccar_password',
-            field=django_cryptography.fields.encrypt(
-                django.db.models.fields.CharField(blank=True, max_length=255, null=True)
-            ),
+            field=app.models.user.EncryptedCharField(blank=True, null=True),
         ),
     ]

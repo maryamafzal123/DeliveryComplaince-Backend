@@ -1,71 +1,268 @@
 import requests
 from django.conf import settings
+from typing import Optional
+
+
 class TraccarService:
 
-    BASE_URL = settings.TRACCAR_HOST
+    @classmethod
+    def _base_url(cls) -> str:
+        return settings.TRACCAR_HOST
 
     @classmethod
-    def login(cls, email: str, password: str) -> dict:
+    def _auth(cls) -> tuple:
+        return (settings.TRACCAR_ADMIN_USER, settings.TRACCAR_ADMIN_PASS)
+
+    # BASE REQUEST METHOD
+    @classmethod
+    def _request(
+        cls,
+        method: str,
+        endpoint: str,
+        params: Optional[dict] = None,
+        data: Optional[dict] = None
+    ) -> dict:
+        url = f"{cls._base_url()}{endpoint}"
+        try:
+            response = requests.request(
+                method=method,
+                url=url,
+                params=params,
+                json=data,
+                headers={"Accept": "application/json"},
+                auth=cls._auth(),
+                timeout=10
+            )
+            return {
+                "success": response.status_code in [200, 204],
+                "status_code": response.status_code,
+                "data": response.json() if response.content else {}
+            }
+        except requests.exceptions.ConnectionError:
+            return {"success": False, "data": {}, "error": "GPS server unreachable"}
+        except requests.exceptions.Timeout:
+            return {"success": False, "data": {}, "error": "GPS server timeout"}
+        except Exception as e:
+            return {"success": False, "data": {}, "error": str(e)}
+
+    # AUTH
+    @classmethod
+    def login(cls, username: str, password: str) -> dict:
+        """
+        POST /api/session (form data not JSON)
+        Called by LoginView for dual auth.
+        Returns traccar_id on success.
+        """
         try:
             response = requests.post(
-                f"{cls.BASE_URL}/api/session",
-                data={"email": email, "password": password},
+                f"{cls._base_url()}/api/session",
+                data={"email": username, "password": password},
                 headers={
                     "Content-Type": "application/x-www-form-urlencoded",
-                    "Accept": "application/json",
+                    "Accept": "application/json"
                 },
-                timeout=10,
+                timeout=10
             )
-
             if response.status_code == 200:
                 data = response.json()
-                cookie = response.headers.get("Set-Cookie", "").split(";")[0]
                 return {
                     "success": True,
-                    "cookie": cookie,
                     "traccar_id": data.get("id"),
-                    "token": data.get("token"),
-                    "data": data,
+                    "data": data
                 }
-
-            return {
-                "success": False,
-                "status_code": response.status_code,
-                "message": "Traccar authentication failed",
-            }
-
-        except requests.Timeout:
-            return {
-                "success": False,
-                "message": "Traccar server not responding",
-            }
-        except requests.ConnectionError:
-            return {
-                "success": False,
-                "message": "Cannot connect to Traccar server",
-            }
+            return {"success": False, "error": "Invalid Traccar credentials"}
+        except requests.exceptions.ConnectionError:
+            return {"success": False, "error": "GPS server unreachable"}
+        except requests.exceptions.Timeout:
+            return {"success": False, "error": "GPS server timeout"}
         except Exception as e:
-            return {
-                "success": False,
-                "message": str(e),
-            }
+            return {"success": False, "error": str(e)}
 
     @classmethod
-    def logout(cls, cookie: str) -> dict:
-        """
-        DELETE /api/session
-        Logs out from Traccar server.
-        """
-        try:
-            response = requests.delete(
-                f"{cls.BASE_URL}/api/session",
-                headers={
-                    "Cookie": cookie,
-                    "Content-Type": "application/x-www-form-urlencoded",
-                },
-                timeout=10,
-            )
-            return {"success": response.status_code in (200, 204)}
+    def logout(cls) -> dict:
+        return cls._request("DELETE", "/api/session")
 
-        except Exception:
-            return {"success": False}
+    # DEVICES
+    @classmethod
+    def get_devices(cls, device_id: Optional[int] = None) -> dict:
+        """
+        GET /api/devices
+        Returns all trucks. Used by: Fleet Dashboard.
+        """
+        params = {"id": device_id} if device_id else {}
+        return cls._request("GET", "/api/devices", params=params)
+
+    # GROUPS
+    @classmethod
+    def get_groups(cls, user_id: Optional[int] = None) -> dict:
+        """
+        GET /api/groups
+        Returns truck groups. Used by: Fleet Dashboard.
+        """
+        params = {"userId": user_id} if user_id else {}
+        return cls._request("GET", "/api/groups", params=params)
+
+    # GEOFENCES
+    @classmethod
+    def get_geofences_by_group(cls, group_id: int) -> dict:
+        return cls._request("GET", "/api/geofences", params={"groupId": group_id})
+
+    @classmethod
+    def add_geofence(
+        cls,
+        name: str,
+        area: str,
+        description: str = "",
+        color: str = "#000000"
+    ) -> dict:
+        """
+        area format: "CIRCLE (31.5204 74.3587, 50)"
+        Used by: save_dispatch mobile API
+        """
+        return cls._request("POST", "/api/geofences", data={
+            "id": 0,
+            "name": name,
+            "description": description,
+            "area": area,
+            "calendarId": 0,
+            "attributes": {"color": color}
+        })
+
+    @classmethod
+    def update_geofence(
+        cls,
+        geofence_id: int,
+        name: str,
+        area: str,
+        description: str = "",
+        color: str = "#000000"
+    ) -> dict:
+        return cls._request("PUT", f"/api/geofences/{geofence_id}", data={
+            "id": geofence_id,
+            "name": name,
+            "description": description,
+            "area": area,
+            "calendarId": 0,
+            "attributes": {"color": color}
+        })
+
+    @classmethod
+    def delete_geofence(cls, geofence_id: int) -> dict:
+        return cls._request("DELETE", f"/api/geofences/{geofence_id}")
+
+    # PERMISSIONS
+    @classmethod
+    def link_device_geofence(cls, device_id: int, geofence_id: int) -> dict:
+        """
+        Links truck to geofence.
+        When truck enters → Traccar fires geofenceEnter event.
+        """
+        return cls._request("POST", "/api/permissions", data={
+            "deviceId": device_id,
+            "geofenceId": geofence_id
+        })
+
+    @classmethod
+    def unlink_device_geofence(cls, device_id: int, geofence_id: int) -> dict:
+        return cls._request("DELETE", "/api/permissions", data={
+            "deviceId": device_id,
+            "geofenceId": geofence_id
+        })
+
+    # POSITIONS
+    @classmethod
+    def get_positions(cls, device_id: Optional[int] = None) -> dict:
+        """
+        GET /api/positions
+        Latest position of all devices.
+        Used by: Fleet Dashboard live map.
+        """
+        params = {"deviceId": device_id} if device_id else {}
+        return cls._request("GET", "/api/positions", params=params)
+
+    # REPORTS
+    @classmethod
+    def get_report_route(cls, device_id: int, from_time: str, to_time: str) -> dict:
+        """
+        Every GPS position in time range.
+        Used by: Speed chart, Route map, Driver score.
+        time format: "2024-01-10T00:00:00.000Z"
+        """
+        return cls._request("GET", "/api/reports/route", params={
+            "deviceId": device_id,
+            "from": from_time,
+            "to": to_time
+        })
+
+    @classmethod
+    def get_report_trips(cls, device_id: int, from_time: str, to_time: str) -> dict:
+        """Used by: Fleet Trip Report."""
+        return cls._request("GET", "/api/reports/trips", params={
+            "deviceId": device_id,
+            "from": from_time,
+            "to": to_time
+        })
+
+    @classmethod
+    def get_report_stops(cls, device_id: int, from_time: str, to_time: str) -> dict:
+        """Used by: Stop Report."""
+        return cls._request("GET", "/api/reports/stops", params={
+            "deviceId": device_id,
+            "from": from_time,
+            "to": to_time
+        })
+
+    @classmethod
+    def get_report_events(
+        cls,
+        device_id: int,
+        from_time: str,
+        to_time: str,
+        event_types: Optional[list] = None
+    ) -> dict:
+        """
+        Used by: Driver score, Violations, POI, Idle.
+        event_types: ["alarm", "geofenceEnter", "ignitionOn"]
+        """
+        params = {
+            "deviceId": device_id,
+            "from": from_time,
+            "to": to_time
+        }
+        if event_types:
+            params["type"] = event_types
+        return cls._request("GET", "/api/reports/events", params=params)
+
+    @classmethod
+    def get_report_summary(cls, device_id: int, from_time: str, to_time: str) -> dict:
+        """
+        Distance, max speed, avg speed.
+        Traccar calculates everything server-side.
+        Used by: Summary Report.
+        """
+        return cls._request("GET", "/api/reports/summary", params={
+            "deviceId": device_id,
+            "from": from_time,
+            "to": to_time
+        })
+
+    # COMMANDS
+    @classmethod
+    def send_command(
+        cls,
+        device_id: int,
+        command_type: str,
+        attributes: Optional[dict] = None
+    ) -> dict:
+        """
+        Used by: Engine kill feature.
+        command_type: "engineStop" or "engineResume"
+        """
+        return cls._request("POST", "/api/commands/send", data={
+            "id": 0,
+            "deviceId": device_id,
+            "type": command_type,
+            "textChannel": False,
+            "attributes": attributes or {},
+            "description": ""
+        })
