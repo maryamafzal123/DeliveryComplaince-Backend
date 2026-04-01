@@ -31,6 +31,9 @@ class EncryptedCharField(models.Field):  # ← use base Field not TextField
     def get_prep_value(self, value):
         if value is None or value == '':
             return value
+        # if value is bytes, decode to str first
+        if isinstance(value, bytes):
+            value = value.decode()
         try:
             # check if already encrypted
             get_fernet().decrypt(value.encode())
@@ -42,6 +45,8 @@ class EncryptedCharField(models.Field):  # ← use base Field not TextField
         if value is None or value == '':
             return value
         try:
+            if isinstance(value, bytes):
+                value = value.decode()
             return get_fernet().decrypt(value.encode()).decode()
         except Exception:
             return value
@@ -50,6 +55,8 @@ class EncryptedCharField(models.Field):  # ← use base Field not TextField
         if value is None or value == '':
             return value
         try:
+            if isinstance(value, bytes):
+                value = value.decode()
             return get_fernet().decrypt(value.encode()).decode()
         except Exception:
             return value

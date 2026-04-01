@@ -91,17 +91,17 @@ class LoginView(APIView):
                 user.traccar_id = traccar_response["traccar_id"]
                 user.save(update_fields=["traccar_id"])
 
-        # ── JWT with role ──
+        # ── JWT with roles ──
         refresh = RefreshToken.for_user(user)
-        group = user.groups.first()
+        roles = list(user.groups.values_list('name', flat=True))
 
-        if not group:
+        if not roles:
             return Response(
                 {"error": "No role assigned. Contact administrator."},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        refresh["role"] = group.name
+        refresh["roles"] = roles
 
         return Response(
             {
