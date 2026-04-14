@@ -91,10 +91,22 @@ class AdminUserUpdateSerializer(serializers.Serializer):
         many=True,
     )
 
-    def validate_email(self, value):
-        return value.strip().lower()
+def validate_email(self, value):
+    value = value.strip().lower()
+    # Check ALL users including soft-deleted
+    existing = User.all_objects.filter(email=value).first()
+    if existing:
+        if existing.deleted_at is not None:
+            raise serializers.ValidationError(
+                "This email belongs to a deleted user. "
+                "Please restore them from the users list instead."
+            )
+        raise serializers.ValidationError(
+            "A user with this email already exists."
+        )
+    return value
 
-    def validate_roles(self, value):
+def validate_roles(self, value):
         if not value:
             raise serializers.ValidationError("At least one role must be assigned.")
         return value

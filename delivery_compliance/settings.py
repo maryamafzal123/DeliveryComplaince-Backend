@@ -186,21 +186,12 @@ SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
 
-
-FRONTEND_URL = config("FRONTEND_URL")
-
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = 'smtp.gmail.com'
-EMAIL_PORT = 587
-EMAIL_USE_TLS = True
-EMAIL_HOST_USER = config('EMAIL_HOST_USER')
-EMAIL_HOST_PASSWORD = config('EMAIL_APP_PASSWORD')
-DEFAULT_FROM_EMAIL = config('EMAIL_HOST_USER')
-
 TRACCAR_HOST = config("TRACCAR_HOST")
 TRACCAR_ADMIN_USER = config("TRACCAR_ADMIN_USER")
 TRACCAR_ADMIN_PASS = config("TRACCAR_ADMIN_PASS")
 
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-]
+CORS_ALLOWED_ORIGINS = config(
+    'CORS_ALLOWED_ORIGINS',
+    default='http://localhost:3000',
+    cast=lambda v: [h.strip() for h in v.split(',')]
+)

@@ -51,7 +51,7 @@ class AdminUserListCreateView(APIView):
             traccar_username=data.get('traccar_username', ''),
             traccar_password=data.get('traccar_password', ''),
         )
-        user.groups.set(data['roles'])  # assignRole() equivalent
+        user.groups.set(data['roles'])  
 
         return Response(
             AdminUserDetailSerializer(user).data,
@@ -119,3 +119,30 @@ class AdminUserDetailView(APIView):
         user = self.get_object(pk)
         user.soft_delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+class AdminUserRestoreView(APIView):
+    permission_classes = [IsAdmin]
+
+    def post(self, request, pk):
+        try:
+            user = User.all_objects.get(pk=pk)
+        except User.DoesNotExist:
+            return Response(
+                {"error": "User not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if user.deleted_at is None:
+            return Response(
+                {"error": "User is not deleted."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Restore the user
+        user.deleted_at = None
+        user.save(update_fields=["deleted_at"])
+
+        return Response(
+            AdminUserDetailSerializer(user).data,
+            status=status.HTTP_200_OK,
+        )
