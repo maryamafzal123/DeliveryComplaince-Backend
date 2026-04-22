@@ -1,7 +1,18 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
+# users/serializers.py mein
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
+class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        # User ka role add karo
+        roles = list(user.groups.values_list('name', flat=True))
+        token['roles'] = roles
+        return token
+    
 User = get_user_model()
 
 class LoginSerializer(serializers.Serializer):

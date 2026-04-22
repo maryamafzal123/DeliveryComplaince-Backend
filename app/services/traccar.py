@@ -105,6 +105,11 @@ class TraccarService:
     # GEOFENCES
     @classmethod
     def get_geofences_by_group(cls, group_id: int) -> dict:
+        """
+        GET /api/geofences?groupId=X
+        Returns all geofences for a specific group.
+        Used by: Fleet Dashboard (for non-Pepsi users).
+        """
         return cls._request("GET", "/api/geofences", params={"groupId": group_id})
 
     @classmethod
@@ -180,6 +185,48 @@ class TraccarService:
         params = {"deviceId": device_id} if device_id else {}
         return cls._request("GET", "/api/positions", params=params)
 
+    # ⭐ NEW METHOD - Get multiple positions by IDs
+    @classmethod
+    def get_positions_by_ids(cls, position_ids: list) -> dict:
+        """
+        GET /api/positions?id=123&id=456&id=789
+        Fetch multiple positions by their IDs in a single request.
+        Used by: Route view for batch fetching event positions.
+        
+        Args:
+            position_ids: List of position IDs [123, 456, 789]
+        
+        Returns:
+            dict: {"success": bool, "data": [positions]}
+        """
+        if not position_ids:
+            return {"success": True, "data": []}
+        
+        # Traccar API accepts multiple id params: ?id=1&id=2&id=3
+        # We need to build this manually since params dict would overwrite
+        url = f"{cls._base_url()}/api/positions"
+        id_params = "&".join([f"id={pid}" for pid in position_ids])
+        full_url = f"{url}?{id_params}"
+        
+        try:
+            response = requests.get(
+                full_url,
+                headers={"Accept": "application/json"},
+                auth=cls._auth(),
+                timeout=10
+            )
+            return {
+                "success": response.status_code == 200,
+                "status_code": response.status_code,
+                "data": response.json() if response.content else []
+            }
+        except requests.exceptions.ConnectionError:
+            return {"success": False, "data": [], "error": "GPS server unreachable"}
+        except requests.exceptions.Timeout:
+            return {"success": False, "data": [], "error": "GPS server timeout"}
+        except Exception as e:
+            return {"success": False, "data": [], "error": str(e)}
+
     # REPORTS
     @classmethod
     def get_report_route(cls, device_id: int, from_time: str, to_time: str) -> dict:
@@ -221,17 +268,53 @@ class TraccarService:
         event_types: Optional[list] = None
     ) -> dict:
         """
-        Used by: Driver score, Violations, POI, Idle.
-        event_types: ["alarm", "geofenceEnter", "ignitionOn"]
+        GET /api/reports/events
+        Used by: Driver score, Violations, POI, Idle, Route stoppages.
+        
+        Args:
+            device_id: Device ID
+            from_time: ISO format timestamp
+            to_time: ISO format timestamp
+            event_types: List like ["alarm", "geofenceEnter", "ignitionOn", "ignitionOff"]
+        
+        Returns:
+            dict: {"success": bool, "data": [events]}
+        
+        Note: Traccar accepts multiple 'type' params: ?type=alarm&type=ignitionOn
         """
         params = {
             "deviceId": device_id,
             "from": from_time,
             "to": to_time
         }
+        
+        # Build URL with multiple type params if provided
         if event_types:
-            params["type"] = event_types
-        return cls._request("GET", "/api/reports/events", params=params)
+            url = f"{cls._base_url()}/api/reports/events"
+            base_params = f"deviceId={device_id}&from={from_time}&to={to_time}"
+            type_params = "&".join([f"type={t}" for t in event_types])
+            full_url = f"{url}?{base_params}&{type_params}"
+            
+            try:
+                response = requests.get(
+                    full_url,
+                    headers={"Accept": "application/json"},
+                    auth=cls._auth(),
+                    timeout=15
+                )
+                return {
+                    "success": response.status_code == 200,
+                    "status_code": response.status_code,
+                    "data": response.json() if response.content else []
+                }
+            except requests.exceptions.ConnectionError:
+                return {"success": False, "data": [], "error": "GPS server unreachable"}
+            except requests.exceptions.Timeout:
+                return {"success": False, "data": [], "error": "GPS server timeout"}
+            except Exception as e:
+                return {"success": False, "data": [], "error": str(e)}
+        else:
+            return cls._request("GET", "/api/reports/events", params=params)
 
     @classmethod
     def get_report_summary(cls, device_id: int, from_time: str, to_time: str) -> dict:

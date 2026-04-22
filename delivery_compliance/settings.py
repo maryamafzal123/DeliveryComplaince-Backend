@@ -184,6 +184,8 @@ SIMPLE_JWT = {
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
     "AUTH_HEADER_TYPES": ("Bearer",),
+    'TOKEN_OBTAIN_SERIALIZER': 'app.users.serializers.CustomTokenObtainPairSerializer',
+
 }
 
 TRACCAR_HOST = config("TRACCAR_HOST")
