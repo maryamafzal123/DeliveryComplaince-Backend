@@ -6,7 +6,8 @@ from app.services.traccar import TraccarService
 from app.services.nominatim import NominatimService
 from datetime import datetime, timedelta
 from typing import List, Dict, Any
-
+from drf_spectacular.utils import extend_schema, OpenApiParameter
+from drf_spectacular.types import OpenApiTypes
 
 class FleetTripReportView(APIView):
     """
@@ -21,7 +22,13 @@ class FleetTripReportView(APIView):
     Endpoint: GET /api/v1/fleet/reports/trips/
     """
     permission_classes = [IsFleetOrPepsi]
-
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(name='deviceId', type=OpenApiTypes.INT, required=True),
+            OpenApiParameter(name='from', type=OpenApiTypes.STR, required=True),
+            OpenApiParameter(name='to', type=OpenApiTypes.STR, required=True),
+        ]
+    )
     def get(self, request):
         # Support multiple devices
         device_ids = request.query_params.getlist("deviceId")
@@ -108,6 +115,14 @@ class FleetStopReportView(APIView):
     """
     permission_classes = [IsFleetOrPepsi]
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(name='deviceId', type=OpenApiTypes.INT, required=True),
+            OpenApiParameter(name='from', type=OpenApiTypes.STR, required=True),
+            OpenApiParameter(name='to', type=OpenApiTypes.STR, required=True),
+        ]
+    )
+
     def get(self, request):
         # Multi-device support
         device_ids = request.query_params.getlist("deviceId")
@@ -184,7 +199,13 @@ class FleetSummaryReportView(APIView):
     Endpoint: GET /api/v1/fleet/reports/summary/
     """
     permission_classes = [IsFleetOrPepsi]
-
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(name='deviceId', type=OpenApiTypes.INT, required=True),
+            OpenApiParameter(name='from', type=OpenApiTypes.STR, required=True),
+            OpenApiParameter(name='to', type=OpenApiTypes.STR, required=True),
+        ]
+    )
     def get(self, request):
         # Multi-device support
         device_ids = request.query_params.getlist("deviceId")
@@ -253,6 +274,14 @@ class FleetRouteView(APIView):
     Endpoint: GET /api/v1/fleet/reports/route/
     """
     permission_classes = [IsFleetOrPepsi]
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(name='deviceId', type=OpenApiTypes.INT, required=True),
+            OpenApiParameter(name='from', type=OpenApiTypes.STR, required=True),
+            OpenApiParameter(name='to', type=OpenApiTypes.STR, required=True),
+        ]
+    )
 
     def get(self, request):
         device_id = request.query_params.get("deviceId")
