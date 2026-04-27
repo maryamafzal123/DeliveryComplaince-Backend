@@ -349,3 +349,60 @@ class TraccarService:
             "attributes": attributes or {},
             "description": ""
         })
+
+# ADD THESE METHODS TO YOUR TraccarService CLASS
+# Place them after the existing send_command method at the bottom
+
+    @classmethod
+    def get_position(cls, position_id: int) -> dict:
+        """
+        GET /api/positions?id=X
+        Fetch a single position by ID.
+        Used by: Commands (cut-off status check).
+        """
+        url = f"{cls._base_url()}/api/positions"
+        full_url = f"{url}?id={position_id}"
+        try:
+            response = requests.get(
+                full_url,
+                headers={"Accept": "application/json"},
+                auth=cls._auth(),
+                timeout=10
+            )
+            return {
+                "success": response.status_code == 200,
+                "status_code": response.status_code,
+                "data": response.json() if response.content else []
+            }
+        except requests.exceptions.ConnectionError:
+            return {"success": False, "data": [], "error": "GPS server unreachable"}
+        except requests.exceptions.Timeout:
+            return {"success": False, "data": [], "error": "GPS server timeout"}
+        except Exception as e:
+            return {"success": False, "data": [], "error": str(e)}
+
+    @classmethod
+    def get_commands(cls, device_id: int) -> dict:
+        """
+        GET /api/commands?deviceId=X
+        Fetch saved commands available for a device.
+        Used by: Engine cut-off feature.
+        """
+        return cls._request("GET", "/api/commands", params={"deviceId": device_id})
+
+    @classmethod
+    def send_saved_command(cls, command_id: int, device_id: int) -> dict:
+        """
+        POST /api/commands/send
+        Send a saved command to a device by its ID.
+        Used by: Engine cut-off trigger.
+
+        Traccar responses:
+            200 = sent immediately
+            202 = queued (device offline)
+            Other = failed
+        """
+        return cls._request("POST", "/api/commands/send", data={
+            "id": command_id,
+            "deviceId": device_id,
+        })

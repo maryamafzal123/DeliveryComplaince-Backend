@@ -5,7 +5,11 @@ from .views import (
     FleetSummaryReportView,
     FleetRouteView,
 )
-from .overspeed import FleetOverspeedReportView  
+from .overspeed import FleetOverspeedReportView
+from .activity import FleetActivityReportView
+from .speed import FleetSpeedReportView
+from .driver_safety import FleetDriverSafetyView
+from .movement import FleetMovementReportView
 
 urlpatterns = [
     path('trips/', FleetTripReportView.as_view(), name='fleet-trips'),
@@ -13,4 +17,8 @@ urlpatterns = [
     path('summary/', FleetSummaryReportView.as_view(), name='fleet-summary'),
     path('route/', FleetRouteView.as_view(), name='fleet-route'),
     path('overspeed/', FleetOverspeedReportView.as_view(), name='fleet-overspeed'),
- ]
+    path('activity/', FleetActivityReportView.as_view(), name='fleet-activity'),
+    path('speed/', FleetSpeedReportView.as_view(), name='fleet-speed'),
+    path('driver-safety/', FleetDriverSafetyView.as_view(), name='fleet-driver-safety'),
+    path('movement/', FleetMovementReportView.as_view(), name='fleet-movement'),
+]
