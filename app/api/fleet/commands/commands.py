@@ -1,13 +1,3 @@
-"""
-Fleet Commands Controller
-Remote engine cut-off (immobilizer) control via Traccar.
-
-Logic:
-1. cutOffStatus - Check current immobilizer status of a vehicle
-2. cutOffTrigger - Send engine ON/OFF command to vehicle
-
-Access: Fleet role only
-"""
 
 from rest_framework.views import APIView
 from rest_framework.response import Response

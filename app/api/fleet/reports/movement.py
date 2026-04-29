@@ -1,20 +1,3 @@
-"""
-Fleet Movement Report
-Detects vehicle movement periods using motion + ignition attributes.
-
-Logic:
-1. Fetch all GPS positions (route) for time range
-2. Sort positions by deviceTime
-3. Check motion AND ignition attributes:
-   - motion=True AND ignition=True  → movement started
-   - motion=False OR ignition=False → movement ended
-4. Calculate duration of each movement period
-
-Difference from Activity Report:
-   Activity  → uses io332 sensor (equipment/pump ON/OFF)
-   Movement  → uses motion + ignition (vehicle physically driving)
-"""
-
 from datetime import datetime
 from rest_framework.views import APIView
 from rest_framework.response import Response

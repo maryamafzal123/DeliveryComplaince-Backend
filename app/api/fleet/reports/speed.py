@@ -1,16 +1,4 @@
-"""
-Fleet Speed Report
-Returns all speed data points for a vehicle in a time range.
-Used for drawing speed charts/graphs on the frontend.
 
-Logic:
-1. Fetch all GPS positions (route) for time range
-2. Extract speed, time, lat/lng from each position
-3. Convert speed from knots to km/h
-4. Determine speed limit (device attribute or default 70)
-5. Mark each point as violation or normal
-6. Return all data points + summary stats
-"""
 
 import math
 from datetime import datetime

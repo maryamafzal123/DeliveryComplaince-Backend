@@ -1,14 +1,3 @@
-"""
-Fleet Activity Report
-Detects activity periods for a vehicle based on io332 sensor.
-
-Logic:
-1. Fetch all GPS positions (route) for time range
-2. For each position check io332 attribute (hex → binary → last bit)
-3. Last bit = 1 → activity started
-4. Last bit = 0 → activity ended
-5. Calculate duration of each activity period
-"""
 
 import math
 from datetime import datetime

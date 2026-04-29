@@ -10,6 +10,8 @@ from .activity import FleetActivityReportView
 from .speed import FleetSpeedReportView
 from .driver_safety import FleetDriverSafetyView
 from .movement import FleetMovementReportView
+from .idle import FleetIdleReportView
+from .idle_chart import FleetIdleChartView
 
 urlpatterns = [
     path('trips/', FleetTripReportView.as_view(), name='fleet-trips'),
@@ -21,4 +23,6 @@ urlpatterns = [
     path('speed/', FleetSpeedReportView.as_view(), name='fleet-speed'),
     path('driver-safety/', FleetDriverSafetyView.as_view(), name='fleet-driver-safety'),
     path('movement/', FleetMovementReportView.as_view(), name='fleet-movement'),
+    path('idle/', FleetIdleReportView.as_view(), name='fleet-idle'),
+    path('idle-chart/', FleetIdleChartView.as_view(), name='fleet-idle-chart'),
 ]

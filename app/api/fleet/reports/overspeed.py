@@ -1,20 +1,3 @@
-"""
-Fleet Overspeed Report
-Detects and reports speed violations for vehicles.
-
-Logic:
-1. Fetch all GPS positions (route) for time range
-2. Determine speed limit (override > device attr > default 70 km/h)
-3. Detect violations using state machine
-4. Calculate max speed, distance, and duration per violation
-
-Note on geocoding:
-    startLocation is intentionally not reverse-geocoded here.
-    With 100+ violations, geocoding all of them sequentially or in parallel
-    causes Nominatim rate-limit failures and 200s+ response times.
-    The frontend should geocode on demand (e.g. when user clicks a violation row).
-    startLat and startLng are always returned for this purpose.
-"""
 
 import math
 from datetime import datetime

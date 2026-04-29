@@ -1,15 +1,3 @@
-"""
-Fleet Driver Safety Report
-Analyzes driving behavior by processing alarm events and GPS positions.
-
-Logic:
-1. Fetch total distance (from trips)
-2. Fetch all alarm events in time range
-3. Get positions for each alarm event (in chunks of 300)
-4. Categorize alarms: hardAcceleration, hardBraking, hardCornering, idle
-5. Count overspeed violations from route positions
-6. Calculate safety score (0-100) based on events per km
-"""
 
 import math
 from datetime import datetime
