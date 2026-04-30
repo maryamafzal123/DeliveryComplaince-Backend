@@ -12,39 +12,7 @@ from drf_spectacular.types import OpenApiTypes
 
 
 class FleetIdleReportView(APIView):
-    """
-    Idle Report - Detects idle periods for vehicles.
-
-    Detects when vehicle engine is running but not moving (idling).
-    Tracks fuel wasted and location for each idle period.
-    Minimum idle duration: 3 minutes (180 seconds).
-
-    Endpoint: GET /api/fleet/reports/idle/
-
-    Query Params:
-        - deviceId: Single or multiple (deviceId=1&deviceId=2)
-        - from: ISO timestamp (required)
-        - to: ISO timestamp (required)
-
-    Returns:
-        {
-            "success": true,
-            "stops": [
-                {
-                    "deviceId": 1057,
-                    "startTime": "2024-04-18T10:15:00Z",
-                    "endTime": "2024-04-18T10:45:00Z",
-                    "duration": 1800,         // seconds
-                    "latitude": 31.5204,
-                    "longitude": 74.3587,
-                    "address": "Lahore, Punjab",
-                    "spentFuel": 0.5,         // liters or N/A
-                    "startFuel": 45000,       // raw io12 value
-                    "endFuel": 44500,         // raw io12 value
-                }
-            ]
-        }
-    """
+   
     permission_classes = [IsFleetOrPepsi]
     MIN_DURATION = 180  # 3 minutes in seconds
 

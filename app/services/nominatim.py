@@ -3,12 +3,6 @@ from typing import Optional
 
 
 class NominatimService:
-    """
-    Reverse geocoding service using OpenStreetMap Nominatim API.
-    Converts GPS coordinates (lat/lng) to human-readable addresses.
-    
-    Used by: Trip Report, Stop Report, Route View
-    """
     
     BASE_URL = "https://nominatim.openstreetmap.org"
     

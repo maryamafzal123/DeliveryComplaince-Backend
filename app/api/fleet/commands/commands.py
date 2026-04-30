@@ -9,20 +9,7 @@ from drf_spectacular.types import OpenApiTypes
 
 
 class FleetCutOffStatusView(APIView):
-    """
-    Get current immobilizer status for a vehicle.
-
-    Checks the last GPS position's 'out1' attribute:
-        -1 = Unknown (no data)
-         0 = Normal (engine can start)
-         1 = Immobilized (engine cut off)
-
-    Also checks 'result' attribute for DOUT1 confirmation.
-
-    Endpoint: GET /api/fleet/commands/cutoff-status/
-    Query Params:
-        - deviceId: Vehicle ID (required)
-    """
+    
     permission_classes = [IsFleetOrPepsi]
 
     @extend_schema(

@@ -10,29 +10,7 @@ from drf_spectacular.types import OpenApiTypes
 
 
 class FleetIdleChartView(APIView):
-    """
-    Idle Chart - Returns moving vs idling time summary for a vehicle.
-    Used for pie/donut chart visualization.
-
-    Endpoint: GET /api/fleet/reports/idle-chart/
-
-    Query Params:
-        - deviceId: Vehicle ID (required)
-        - from: ISO timestamp (required)
-        - to: ISO timestamp (required)
-
-    Returns:
-        {
-            "success": true,
-            "deviceName": "Truck-001",
-            "movingMinutes": 180,       // minutes spent moving
-            "idlingMinutes": 45,        // minutes spent idling
-            "distanceKm": 125.5,        // total km driven
-            "totalMinutes": 225,        // moving + idling
-            "movingPercent": 80.0,      // % of time moving
-            "idlingPercent": 20.0,      // % of time idling
-        }
-    """
+   
     permission_classes = [IsFleetOrPepsi]
     IDLE_TIME_FACTOR = 300  # 5 minutes added to each idle period (Laravel logic)
 

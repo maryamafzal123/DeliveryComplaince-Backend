@@ -12,41 +12,7 @@ from drf_spectacular.types import OpenApiTypes
 
 
 class FleetSpeedReportView(APIView):
-    """
-    Speed Report - Returns all speed data points for a vehicle.
-    Used to draw speed chart over time.
-
-    Endpoint: GET /api/fleet/reports/speed/
-
-    Query Params:
-        - deviceId: Vehicle ID (required)
-        - from: ISO timestamp (required)
-        - to: ISO timestamp (required)
-
-    Returns:
-        {
-            "success": true,
-            "deviceName": "Truck-001",
-            "speedLimit": 70,
-            "summary": {
-                "maxSpeed": 95,
-                "avgSpeed": 45,
-                "totalPoints": 2863,
-                "violationPoints": 120,   // points above speed limit
-                "violationPercent": 4.2
-            },
-            "speedData": [
-                {
-                    "deviceTime": "2024-04-18T10:15:00",
-                    "speed": 45,              // km/h
-                    "latitude": 31.5204,
-                    "longitude": 74.3587,
-                    "isViolation": false      // true if above speed limit
-                },
-                ...
-            ]
-        }
-    """
+   
     permission_classes = [IsFleetOrPepsi]
 
     @extend_schema(

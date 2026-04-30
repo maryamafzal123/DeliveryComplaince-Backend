@@ -6,17 +6,7 @@ from app.services.traccar import TraccarService
 
 
 class FleetDashboardView(APIView):
-    """
-    Fleet Dashboard - Main view for fleet users (non-Pepsi).
-
-    Returns:
-        - All devices (vehicles/trucks)
-        - Live GPS positions
-        - Groups (vehicle groups)
-        - Geofences organized by group
-
-    Endpoint: GET /api/fleet/dashboard/
-    """
+    
     permission_classes = [IsFleetOrPepsi]
 
     def get(self, request):
@@ -76,13 +66,7 @@ class FleetDashboardView(APIView):
 
 
 class FleetDevicesView(APIView):
-    """
-    Lightweight devices list - only returns device id and name.
-    Used by report pages for the vehicle dropdown.
-    Much faster than the full dashboard endpoint.
-
-    Endpoint: GET /api/fleet/devices/
-    """
+   
     permission_classes = [IsFleetOrPepsi]
 
     def get(self, request):

@@ -9,36 +9,7 @@ from drf_spectacular.types import OpenApiTypes
 
 
 class FleetMovementReportView(APIView):
-    """
-    Movement Report - Detects vehicle movement periods.
 
-    Uses motion + ignition attributes from GPS positions.
-    Movement starts when: motion=True AND ignition=True
-    Movement ends when:   motion=False OR ignition=False
-
-    Endpoint: GET /api/fleet/reports/movement/
-
-    Query Params:
-        - deviceId: Vehicle ID (required)
-        - from: ISO timestamp (required)
-        - to: ISO timestamp (required)
-
-    Returns:
-        {
-            "success": true,
-            "deviceName": "Truck-001",
-            "totalMovements": 5,
-            "totalDuration": 7200,    // total seconds in motion
-            "movements": [
-                {
-                    "startTime": "2024-04-18T10:15:00",
-                    "endTime":   "2024-04-18T11:30:00",
-                    "duration":  4500    // seconds
-                },
-                ...
-            ]
-        }
-    """
     permission_classes = [IsFleetOrPepsi]
 
     @extend_schema(

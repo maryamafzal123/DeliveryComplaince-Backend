@@ -113,6 +113,12 @@ class TraccarService:
         return cls._request("GET", "/api/geofences", params={"groupId": group_id})
 
     @classmethod
+    def get_geofences(cls, user_id: Optional[int] = None) -> dict:
+        params = {"userId": user_id} if user_id else {}
+        return cls._request("GET", "/api/geofences", params=params)
+
+
+    @classmethod
     def add_geofence(
         cls,
         name: str,

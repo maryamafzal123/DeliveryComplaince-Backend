@@ -11,45 +11,7 @@ from drf_spectacular.types import OpenApiTypes
 
 
 class FleetDriverSafetyView(APIView):
-    """
-    Driver Safety Report - Analyzes driving behavior for a vehicle.
-
-    Endpoint: GET /api/fleet/reports/driver-safety/
-
-    Query Params:
-        - deviceId: Vehicle ID (required)
-        - from: ISO timestamp (required)
-        - to: ISO timestamp (required)
-
-    Returns:
-        {
-            "success": true,
-            "deviceName": "Truck-001",
-            "totalKm": 125.5,
-            "speedLimit": 70,
-            "safetyScore": 85,        // 0-100 (100 = perfect)
-            "scoreGrade": "B",        // A/B/C/D/F
-            "counter": {
-                "hardAcceleration": 3,
-                "hardBraking": 5,
-                "hardCornering": 2,
-                "idleOn": 4,
-                "deviceOverspeed": 6
-            },
-            "events": [
-                {
-                    "id": 123,
-                    "deviceId": 1057,
-                    "positionId": 456,
-                    "serverTime": "2024-04-18T10:15:00",
-                    "latitude": 31.5204,
-                    "longitude": 74.3587,
-                    "type": "hardBraking"
-                },
-                ...
-            ]
-        }
-    """
+   
     permission_classes = [IsFleetOrPepsi]
 
     @extend_schema(

@@ -11,33 +11,7 @@ from drf_spectacular.types import OpenApiTypes
 
 
 class FleetActivityReportView(APIView):
-    """
-    Activity Report - Detects vehicle activity periods using io332 sensor.
-
-    The io332 attribute is a hex value. Converting to binary and reading
-    the last bit tells us if the vehicle/equipment is active (1) or idle (0).
-
-    Endpoint: GET /api/fleet/reports/activity/
-
-    Query Params:
-        - deviceId: Vehicle ID (required)
-        - from: ISO timestamp (required)
-        - to: ISO timestamp (required)
-
-    Returns:
-        {
-            "success": true,
-            "deviceName": "Truck-001",
-            "activities": [
-                {
-                    "startTime": "2024-04-18T10:15:00",
-                    "endTime": "2024-04-18T11:30:00",
-                    "duration": 4500   // seconds
-                },
-                ...
-            ]
-        }
-    """
+    
     permission_classes = [IsFleetOrPepsi]
 
     @extend_schema(

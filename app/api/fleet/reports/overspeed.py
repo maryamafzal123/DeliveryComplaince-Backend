@@ -11,38 +11,7 @@ from drf_spectacular.types import OpenApiTypes
 
 
 class FleetOverspeedReportView(APIView):
-    """
-    Overspeed Report - Shows speed violations for a vehicle.
-
-    Endpoint: GET /api/v1/fleet/reports/overspeed/
-
-    Query Params:
-        - deviceId: Vehicle ID (required)
-        - from: ISO timestamp (required)
-        - to: ISO timestamp (required)
-        - speedLimit: Override speed limit in km/h (optional, default: auto-detect)
-
-    Returns:
-        {
-            "success": true,
-            "violations": [
-                {
-                    "startTime": "2024-04-20T10:15:00Z",
-                    "endTime": "2024-04-20T10:22:00Z",
-                    "startLat": 31.5204,
-                    "startLng": 74.3587,
-                    "distance": 5200,
-                    "duration": 420,
-                    "maxSpeed": 95,
-                    "speedLimit": 70,
-                    "deviceName": "Truck-001"
-                },
-                ...
-            ],
-            "speedLimit": 70,
-            "deviceName": "Truck-001"
-        }
-    """
+    
     permission_classes = [IsFleetOrPepsi]
 
     @extend_schema(
